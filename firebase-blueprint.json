@@ -1,0 +1,315 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, currency preference, and monthly spending target.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name shown in workspace header."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified account email address."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "INR", "CAD", "AUD", "JPY"],
+          "description": "Preferred display currency code."
+        },
+        "monthlyBudgetCents": {
+          "type": "integer",
+          "description": "Optional monthly expense budget target in minor currency units."
+        },
+        "seededSample": {
+          "type": "boolean",
+          "description": "Tracks whether the user has explicitly loaded the starter ledger sample."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "currency", "monthlyBudgetCents", "seededSample", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Everyday personal expense entry recorded in minor currency units.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Merchant or expense description."
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Expense amount in integer cents."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Groceries", "Dining", "Transport", "Housing", "Utilities", "Entertainment", "Shopping", "Health", "Travel", "Other"],
+          "description": "Spending category."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO calendar date YYYY-MM-DD."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Card", "Cash", "Bank", "Wallet"],
+          "description": "Payment instrument used."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional memo."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "title", "amountCents", "category", "date", "paymentMethod", "notes", "createdAt", "updatedAt"]
+    },
+    "SplitGroup": {
+      "title": "SplitGroup",
+      "description": "Household, trip, or roommate group used to split shared bills.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Name of the shared group."
+        },
+        "members": {
+          "type": "array",
+          "description": "Bounded list of participant names (2 to 12 members)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "name", "members", "createdAt", "updatedAt"]
+    },
+    "SplitBill": {
+      "title": "SplitBill",
+      "description": "Shared bill or settlement entry linked to a SplitGroup.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent SplitGroup document ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Shared bill or settlement label."
+        },
+        "totalCents": {
+          "type": "integer",
+          "description": "Total bill amount in integer cents."
+        },
+        "paidBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Member who paid upfront."
+        },
+        "splitType": {
+          "type": "string",
+          "enum": ["equal", "exact", "settlement"],
+          "description": "How shares were calculated."
+        },
+        "shares": {
+          "type": "object",
+          "description": "Map of member name to owed integer cents."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO calendar date YYYY-MM-DD."
+        },
+        "isSettled": {
+          "type": "boolean",
+          "description": "Terminal lock flag once marked settled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "groupId", "title", "totalCents", "paidBy", "splitType", "shares", "date", "isSettled", "createdAt", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Recurring subscription or fixed bill tracked for renewal alerts and burn rate.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Service or subscription name."
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Recurring charge in integer cents."
+        },
+        "cadence": {
+          "type": "string",
+          "enum": ["weekly", "monthly", "yearly"],
+          "description": "Billing cycle cadence."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Streaming", "Software", "Cloud", "Fitness", "News", "Utilities", "Other"],
+          "description": "Subscription category."
+        },
+        "nextRenewalDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Next scheduled renewal date YYYY-MM-DD."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused", "cancelled"],
+          "description": "Lifecycle status; cancelled is terminal."
+        },
+        "autoRenew": {
+          "type": "boolean",
+          "description": "Whether renewal charges automatically."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Optional plan or cancellation note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "name", "amountCents", "cadence", "category", "nextRenewalDate", "status", "autoRenew", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user account profile and budget preferences."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": {
+        "$ref": "#/entities/Expense"
+      },
+      "description": "User's everyday personal expenses."
+    },
+    "/users/{userId}/splitGroups/{groupId}": {
+      "schema": {
+        "$ref": "#/entities/SplitGroup"
+      },
+      "description": "User's bill-splitting groups."
+    },
+    "/users/{userId}/splitBills/{billId}": {
+      "schema": {
+        "$ref": "#/entities/SplitBill"
+      },
+      "description": "Shared bills and settlement records belonging to a SplitGroup."
+    },
+    "/users/{userId}/subscriptions/{subId}": {
+      "schema": {
+        "$ref": "#/entities/Subscription"
+      },
+      "description": "Recurring subscriptions and renewal schedule."
+    }
+  }
+}

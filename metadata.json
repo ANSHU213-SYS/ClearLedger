@@ -1,0 +1,6 @@
+{
+  "name": "ClearLedger",
+  "description": "Everyday expense tracker, group bill splitter, and recurring subscription manager.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

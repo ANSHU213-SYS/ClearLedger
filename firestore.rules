@@ -1,0 +1,279 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'currency', 'monthlyBudgetCents', 'seededSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'currency', 'monthlyBudgetCents', 'seededSample', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.currency in ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'JPY']
+        && data.monthlyBudgetCents is int
+        && data.monthlyBudgetCents >= 0
+        && data.monthlyBudgetCents <= 1000000000
+        && data.seededSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'amountCents', 'category', 'date', 'paymentMethod', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'amountCents', 'category', 'date', 'paymentMethod', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 100
+        && data.amountCents is int
+        && data.amountCents >= 1
+        && data.amountCents <= 100000000
+        && data.category in ['Groceries', 'Dining', 'Transport', 'Housing', 'Utilities', 'Entertainment', 'Shopping', 'Health', 'Travel', 'Other']
+        && isIsoDate(data.date)
+        && data.paymentMethod in ['Card', 'Cash', 'Bank', 'Wallet']
+        && data.notes is string
+        && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSplitGroup(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'members', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'members', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.members is list
+        && data.members.size() >= 2
+        && data.members.size() <= 12
+        && data.members[0] is string
+        && data.members[0].size() >= 1
+        && data.members[0].size() <= 40
+        && data.members[1] is string
+        && data.members[1].size() >= 1
+        && data.members[1].size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSplitBill(data, userId) {
+      return data.keys().hasAll(['ownerId', 'groupId', 'title', 'totalCents', 'paidBy', 'splitType', 'shares', 'date', 'isSettled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'groupId', 'title', 'totalCents', 'paidBy', 'splitType', 'shares', 'date', 'isSettled', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidId(data.groupId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 100
+        && data.totalCents is int
+        && data.totalCents >= 1
+        && data.totalCents <= 100000000
+        && data.paidBy is string
+        && data.paidBy.size() >= 1
+        && data.paidBy.size() <= 40
+        && data.splitType in ['equal', 'exact', 'settlement']
+        && data.shares is map
+        && data.shares.size() >= 1
+        && data.shares.size() <= 12
+        && isIsoDate(data.date)
+        && data.isSettled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscription(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'amountCents', 'cadence', 'category', 'nextRenewalDate', 'status', 'autoRenew', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'amountCents', 'cadence', 'category', 'nextRenewalDate', 'status', 'autoRenew', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.amountCents is int
+        && data.amountCents >= 1
+        && data.amountCents <= 100000000
+        && data.cadence in ['weekly', 'monthly', 'yearly']
+        && data.category in ['Streaming', 'Software', 'Cloud', 'Fitness', 'News', 'Utilities', 'Other']
+        && isIsoDate(data.nextRenewalDate)
+        && data.status in ['active', 'paused', 'cancelled']
+        && data.autoRenew is bool
+        && data.notes is string
+        && data.notes.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // User profile (PII isolated to strict owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'currency', 'monthlyBudgetCents', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['seededSample', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      // Personal expenses subcollection
+      match /expenses/{expenseId} {
+        allow get: if isValidId(userId) && isValidId(expenseId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(expenseId)
+          && isOwner(userId)
+          && isValidExpense(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(expenseId)
+          && isOwner(userId)
+          && isValidExpense(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amountCents', 'category', 'date', 'paymentMethod', 'notes', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(expenseId) && isOwner(userId);
+      }
+
+      // Split groups subcollection
+      match /splitGroups/{groupId} {
+        allow get: if isValidId(userId) && isValidId(groupId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(groupId)
+          && isOwner(userId)
+          && isValidSplitGroup(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(groupId)
+          && isOwner(userId)
+          && isValidSplitGroup(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'members', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['members', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(groupId) && isOwner(userId);
+      }
+
+      // Split bills subcollection (atomic relational sync to SplitGroup)
+      match /splitBills/{billId} {
+        allow get: if isValidId(userId) && isValidId(billId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(billId)
+          && isOwner(userId)
+          && isValidSplitBill(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/splitGroups/$(incoming().groupId));
+        allow update: if isValidId(userId)
+          && isValidId(billId)
+          && isOwner(userId)
+          && isValidSplitBill(incoming(), userId)
+          && existing().isSettled == false
+          && incoming().ownerId == existing().ownerId
+          && incoming().groupId == existing().groupId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['isSettled', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'totalCents', 'paidBy', 'splitType', 'shares', 'date', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(billId) && isOwner(userId);
+      }
+
+      // Recurring subscriptions subcollection
+      match /subscriptions/{subId} {
+        allow get: if isValidId(userId) && isValidId(subId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(subId)
+          && isOwner(userId)
+          && isValidSubscription(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(subId)
+          && isOwner(userId)
+          && isValidSubscription(incoming(), userId)
+          && existing().status != 'cancelled'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'autoRenew', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['nextRenewalDate', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'amountCents', 'cadence', 'category', 'nextRenewalDate', 'autoRenew', 'notes', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(subId) && isOwner(userId);
+      }
+    }
+  }
+}
